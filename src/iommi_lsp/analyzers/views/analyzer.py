@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlparse
 
 from ... import log
-from ..base import CompletionResult, Diagnostic
+from ..base import CompletionResult, Diagnostic, is_missing_attribute
 from ..django import lookup_walker
 
 if TYPE_CHECKING:
@@ -172,7 +172,7 @@ class ViewsAnalyzer:
         return None
 
     def is_false_positive(self, uri: str, diagnostic: Diagnostic) -> bool:
-        if not _is_unresolved_attribute(diagnostic):
+        if not is_missing_attribute(diagnostic):
             return False
         path = _uri_to_path(uri)
         if path is None:
@@ -258,15 +258,6 @@ class ViewsAnalyzer:
 # ---------------------------------------------------------------------------
 # False-positive suppression for ``self.<inherited CBV attr>``
 # ---------------------------------------------------------------------------
-
-
-def _is_unresolved_attribute(diagnostic: Diagnostic) -> bool:
-    code = diagnostic.get("code")
-    if isinstance(code, str) and code == "unresolved-attribute":
-        return True
-    if isinstance(code, dict) and code.get("value") == "unresolved-attribute":
-        return True
-    return False
 
 
 def _diagnostic_is_cbv_self_attr(tree: ast.Module, diagnostic: Diagnostic) -> bool:

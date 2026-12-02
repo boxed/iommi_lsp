@@ -28,7 +28,7 @@ from urllib.parse import unquote, urlparse
 from typing import TYPE_CHECKING
 
 from ... import log
-from ..base import Analyzer, CompletionResult, Diagnostic
+from ..base import Analyzer, CompletionResult, Diagnostic, is_missing_attribute
 from . import lookup_walker
 from .index import (
     DjangoIndex,
@@ -1148,7 +1148,7 @@ class DjangoAnalyzer:
             and self.config.is_rule_enabled("function_attribute")
         ):
             return True
-        if not _is_unresolved_attribute(diagnostic):
+        if not is_missing_attribute(diagnostic):
             return False
         try:
             return self._evaluate(uri, diagnostic)
@@ -2282,16 +2282,6 @@ def _chain_starts_with_alias(
     return True
 
 
-def _is_unresolved_attribute(diagnostic: Diagnostic) -> bool:
-    code = diagnostic.get("code")
-    if isinstance(code, str) and code == "unresolved-attribute":
-        return True
-    # Some clients normalize ``code`` as an int; ty uses strings, but stay safe.
-    if isinstance(code, dict) and code.get("value") == "unresolved-attribute":
-        return True
-    return False
-
-
 # ty's union-attribute message: ``Attribute `attname` is not defined on
 # `ForeignObjectRel` in union `Field | ForeignObjectRel```. The arm that
 # lacks the attribute is captured as group 1, the full union as group 2.
@@ -2314,7 +2304,7 @@ def _is_field_union_attribute(diagnostic: Diagnostic) -> bool:
     warning is noise, so we drop it when the missing-on type is a reverse
     relation and a ``Field`` is present in the same union.
     """
-    if not _is_unresolved_attribute(diagnostic):
+    if not is_missing_attribute(diagnostic):
         return False
     message = diagnostic.get("message")
     if not isinstance(message, str):
@@ -2547,7 +2537,7 @@ def _is_function_attribute(diagnostic: Diagnostic) -> bool:
     attributes the bare function doesn't have. When ty types the name as
     the undecorated function it reports every one of them as missing.
     """
-    if not _is_unresolved_attribute(diagnostic):
+    if not is_missing_attribute(diagnostic):
         return False
     message = diagnostic.get("message")
     if not isinstance(message, str):
@@ -2569,7 +2559,7 @@ def _is_relation_field_receiver(diagnostic: Diagnostic) -> bool:
     attribute is, so we drop the diagnostic when the receiver type ty
     named is a relation field.
     """
-    if not _is_unresolved_attribute(diagnostic):
+    if not is_missing_attribute(diagnostic):
         return False
     message = diagnostic.get("message")
     if not isinstance(message, str):

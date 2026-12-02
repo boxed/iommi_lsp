@@ -24,7 +24,7 @@ from urllib.parse import unquote, urlparse
 
 from ... import log
 from ...walk import walk_workspace
-from ..base import CompletionResult, Diagnostic
+from ..base import CompletionResult, Diagnostic, is_missing_attribute
 
 
 _log = log.get("migrations.analyzer")
@@ -86,7 +86,7 @@ class MigrationsAnalyzer:
         return None
 
     def is_false_positive(self, uri: str, diagnostic: Diagnostic) -> bool:
-        if not _is_unresolved_attribute(diagnostic):
+        if not is_missing_attribute(diagnostic):
             return False
         path = _uri_to_path(uri)
         if path is None:
@@ -156,15 +156,6 @@ class MigrationsAnalyzer:
 
 
 _NOOP_OWNERS: frozenset[str] = frozenset({"RunPython", "RunSQL"})
-
-
-def _is_unresolved_attribute(diagnostic: Diagnostic) -> bool:
-    code = diagnostic.get("code")
-    if isinstance(code, str) and code == "unresolved-attribute":
-        return True
-    if isinstance(code, dict) and code.get("value") == "unresolved-attribute":
-        return True
-    return False
 
 
 _MIGRATION_FILENAME_RE = re.compile(r"^\d{4}_.*\.py$")

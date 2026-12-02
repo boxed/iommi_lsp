@@ -19,6 +19,25 @@ from typing import Any, Protocol, runtime_checkable
 Diagnostic = dict[str, Any]
 
 
+# ty renamed ``unresolved-attribute`` to ``missing-attribute`` (the old name
+# stays as a config alias, but diagnostics carry the new code) and split the
+# ``Attribute `x` is not defined on `A` in union `A | B``` shape out into
+# ``missing-union-attribute``. Match all three so the filters keep working
+# against old and new ty alike.
+MISSING_ATTRIBUTE_CODES = frozenset({
+    "missing-attribute",
+    "missing-union-attribute",
+    "unresolved-attribute",
+})
+
+
+def is_missing_attribute(diagnostic: Diagnostic) -> bool:
+    code = diagnostic.get("code")
+    if isinstance(code, dict):
+        code = code.get("value")
+    return code in MISSING_ATTRIBUTE_CODES
+
+
 @dataclass
 class CompletionResult:
     """Return type for ``Analyzer.completions(uri, position)``.

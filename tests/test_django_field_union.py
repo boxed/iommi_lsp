@@ -119,3 +119,13 @@ def test_disabled_rule_keeps_diagnostic(tmp_path: Path):
         "in union `Field | ForeignObjectRel`"
     )
     assert a.is_false_positive("file:///u.py", diag) is False
+
+
+def test_union_shape_under_new_ty_code_is_dropped(analyzer: DjangoAnalyzer):
+    """Newer ty reports the union shape as ``missing-union-attribute``."""
+    diag = _attr_diag(
+        "Attribute `attname` is not defined on `ForeignObjectRel` "
+        "in union `Field | ForeignObjectRel`",
+        code="missing-union-attribute",
+    )
+    assert analyzer.is_false_positive("file:///u.py", diag) is True

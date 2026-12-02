@@ -23,7 +23,7 @@ from urllib.parse import unquote, urlparse
 from typing import TYPE_CHECKING
 
 from ... import log
-from ..base import CompletionResult, Diagnostic
+from ..base import CompletionResult, Diagnostic, is_missing_attribute
 from ..django import lookup_walker
 from .graph import GRAPH_FILENAME, IommiClass, IommiGraph, Refinable, load_graph
 from .walker import (
@@ -302,7 +302,7 @@ class IommiAnalyzer:
                     "iommi refinable-assignment check crashed; keeping the diagnostic"
                 )
                 return False
-        if not _is_unresolved_attribute(diagnostic):
+        if not is_missing_attribute(diagnostic):
             return False
         try:
             if self._is_open_namespace_dot_access(uri, diagnostic):
@@ -1098,15 +1098,6 @@ def _uri_to_path(uri: str) -> Path | None:
         return None
     parsed = urlparse(uri)
     return Path(unquote(parsed.path))
-
-
-def _is_unresolved_attribute(diagnostic: Diagnostic) -> bool:
-    code = diagnostic.get("code")
-    if isinstance(code, str) and code == "unresolved-attribute":
-        return True
-    if isinstance(code, dict) and code.get("value") == "unresolved-attribute":
-        return True
-    return False
 
 
 def _is_refinable_assignment_message(diagnostic: Diagnostic) -> bool:

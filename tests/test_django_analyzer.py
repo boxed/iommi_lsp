@@ -2613,3 +2613,42 @@ def test_scalar_field_rule_disabled_keeps_diagnostic(tmp_path: Path):
     col_end = len(line_text)
     diag = _scalar_field_diag(line, col_start, col_end, "CharField", "str")
     assert a.is_false_positive(f.as_uri(), diag) is False
+
+
+@pytest.mark.parametrize("code", ["missing-attribute", "unresolved-attribute"])
+def test_reverse_relation_with_renamed_ty_code_is_dropped(tmp_path: Path, code: str):
+    """ty renamed ``unresolved-attribute`` to ``missing-attribute``; both
+    codes must reach the filters. The receiver is an unannotated parameter,
+    so only the type ty names in its message identifies the model."""
+    (tmp_path / "shop").mkdir()
+    (tmp_path / "shop" / "__init__.py").write_text("")
+    (tmp_path / "shop" / "models.py").write_text(
+        "from django.db import models\n"
+        "class Project(models.Model):\n"
+        "    name = models.CharField(max_length=50)\n"
+        "class Chain(models.Model):\n"
+        "    project = models.ForeignKey(Project, on_delete=models.CASCADE,\n"
+        "                                related_name='chains')\n"
+    )
+    a = DjangoAnalyzer(workspace_root=tmp_path)
+    a.django_index = build_index(tmp_path)
+
+    src = (
+        "def visible(project, **_):\n"
+        "    return project.chains.exists()\n"
+    )
+    f = tmp_path / "u.py"
+    f.write_text(src)
+    line = 1
+    col = src.splitlines()[line].index("chains")
+    diag = _diag(line, col, col + len("chains"), "chains", code=code)
+    diag["message"] = "Object of type `Project` has no attribute `chains`"
+    assert a.is_false_positive(f.as_uri(), diag) is True
+
+    typo = _diag(line, col, col + len("chains"), "chainz", code=code)
+    typo["message"] = "Object of type `Project` has no attribute `chainz`"
+    src_typo = src.replace("chains", "chainz")
+    f.write_text(src_typo)
+    a2 = DjangoAnalyzer(workspace_root=tmp_path)
+    a2.django_index = a.django_index
+    assert a2.is_false_positive(f.as_uri(), typo) is False
